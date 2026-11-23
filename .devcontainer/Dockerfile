@@ -9,4 +9,5 @@ WORKDIR /workspace
 
 # Install uv (Python package manager) as vscode user
 USER vscode
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh && \
+    curl -fsSL https://get.pnpm.io | sh -
