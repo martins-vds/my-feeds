@@ -1,5 +1,5 @@
 /**
- * useReadAlong — word-level read-along highlighting driven by media time.
+ * useReadAlong — word-by-word or continuous highlighting driven by media time.
  *
  * Given the served word timings and the title/body containers, it:
  *  1. Decides eligibility up-front (aligns spoken tokens to displayed words with
@@ -9,29 +9,59 @@
  *  3. On a requestAnimationFrame cadence while playing, reads the media element's
  *     currentTime and toggles `.ra-active` on the single spoken word (O(1) DOM
  *     mutation per change), holding across gaps and clearing at the end.
+ *     Continuous mode instead retains completed text in scoped CSS highlights
+ *     and fills the current word with a media-time gradient, including paused
+ *     seeks and completed playback. Auto-scroll follows active-word changes.
  *
- * Auto-scroll (US2) is layered on in a later task; this hook owns the active
- * word tracking and exposes a hook point for it.
+ * With `paced`, there is no audio: every displayed token gets a timing from
+ * `buildPacedTimings`, so the same highlighting follows a PacerClock instead
+ * (silent reading). The alignment gate is skipped because the timeline is
+ * built from the displayed words themselves.
  */
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { WordTiming } from "../types";
 import { alignSpokenToDisplay, normalizeToken } from "../utils/alignTimings";
+import type { MediaClock, MediaClockEvent } from "../utils/mediaClock";
+import { BASE_WPM, buildPacedTimings } from "../utils/pacedTimings";
 import { collectWords, unwrapWords, wrapWords } from "../utils/wrapWords";
+
+export type HighlightMode = "word" | "continuous";
+
+export function supportsContinuousHighlight(): boolean {
+  return typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
+}
 
 export interface UseReadAlongArgs {
   timings: WordTiming[] | null;
-  getMediaElement: () => HTMLAudioElement | null;
+  /** The clock the highlight follows: the audio element, or a PacerClock when `paced`. */
+  getMediaElement: () => MediaClock | null;
   isPlaying: boolean;
   titleRef: RefObject<HTMLElement | null>;
   contentRef: RefObject<HTMLElement | null>;
   highlightEnabled: boolean;
   autoScrollEnabled: boolean;
+  highlightMode?: HighlightMode;
+  /**
+   * Pace the displayed words with a built-in timeline instead of `timings`
+   * (silent reading). `getMediaElement` must then return the pacer's clock.
+   */
+  paced?: boolean;
+  /** Changes when sanitized article DOM is replaced (e.g. image consent). */
+  contentVersion?: string | boolean;
 }
 
 export interface UseReadAlongResult {
   /** True when highlighting is eligible and active for this post. */
   highlightingActive: boolean;
+  /** Length of the paced timeline in ms; 0 unless `paced` is on and there are words to pace. */
+  pacedDurationMs: number;
+}
+
+/** When the last word finishes, in ms (0 for no timeline). */
+function timelineEndMs(timings: WordTiming[] | null): number {
+  const last = timings?.[timings.length - 1];
+  return last ? last.startMs + last.durationMs : 0;
 }
 
 /** Greatest index whose start <= mediaMs; -1 before the first / after the last ends. */
@@ -58,16 +88,25 @@ function activeTimingIndex(timings: WordTiming[], mediaMs: number): number {
 
 export function useReadAlong(args: UseReadAlongArgs): UseReadAlongResult {
   const {
-    timings,
+    timings: audioTimings,
     getMediaElement,
     isPlaying,
     titleRef,
     contentRef,
     highlightEnabled,
     autoScrollEnabled,
+    contentVersion,
+    highlightMode = "word",
+    paced = false,
   } = args;
 
   const [highlightingActive, setHighlightingActive] = useState(false);
+  // Built from the displayed words once they are wrapped (effect 1).
+  const [paceTimings, setPaceTimings] = useState<WordTiming[] | null>(null);
+  // Audio timings never apply to a paced timeline, so they must not re-wrap it.
+  const timingsToAlign = paced ? null : audioTimings;
+  // The timeline the painting effect follows.
+  const timings = paced ? paceTimings : audioTimings;
 
   // Ordered display spans, timing→display map, and the current active index.
   const spansRef = useRef<HTMLElement[]>([]);
@@ -98,20 +137,26 @@ export function useReadAlong(args: UseReadAlongArgs): UseReadAlongResult {
   const clearActive = useCallback(() => {
     const spans = spansRef.current;
     const prev = activeRef.current;
-    if (prev >= 0 && spans[prev]) spans[prev].classList.remove("ra-active");
+    if (prev >= 0 && spans[prev]) {
+      spans[prev].classList.remove("ra-active", "ra-progress");
+      spans[prev].style.removeProperty("--ra-progress");
+    }
     activeRef.current = -1;
   }, []);
 
   const applyActive = useCallback(
-    (displayIdx: number) => {
+    (displayIdx: number, scroll = true) => {
       if (displayIdx === activeRef.current) return;
       const spans = spansRef.current;
       const prev = activeRef.current;
-      if (prev >= 0 && spans[prev]) spans[prev].classList.remove("ra-active");
+      if (prev >= 0 && spans[prev]) {
+        spans[prev].classList.remove("ra-active", "ra-progress");
+        spans[prev].style.removeProperty("--ra-progress");
+      }
       if (displayIdx >= 0 && spans[displayIdx]) {
         spans[displayIdx].classList.add("ra-active");
         // At most one reposition per active-word change (coalesced per frame).
-        maybeAutoScroll(spans[displayIdx]);
+        if (scroll) maybeAutoScroll(spans[displayIdx]);
       }
       activeRef.current = displayIdx;
     },
@@ -125,6 +170,7 @@ export function useReadAlong(args: UseReadAlongArgs): UseReadAlongResult {
     spansRef.current = [];
     mapRef.current = null;
     setHighlightingActive(false);
+    setPaceTimings(null);
 
     const title = titleRef.current;
     const content = contentRef.current;
@@ -136,17 +182,21 @@ export function useReadAlong(args: UseReadAlongArgs): UseReadAlongResult {
     if (title) unwrapWords(title);
     if (content) unwrapWords(content);
 
-    if (!highlightEnabled || !timings || timings.length === 0) return;
+    if (!highlightEnabled || (!paced && !timingsToAlign?.length)) return;
     if (!title && !content) return;
 
-    const spoken = timings.map((t) => normalizeToken(t.text));
-    const displayWords = [
-      ...(title ? collectWords(title) : []),
-      ...(content ? collectWords(content) : []),
-    ].map(normalizeToken);
+    let timingToDisplay: Int32Array | null = null;
+    if (timingsToAlign) {
+      const spoken = timingsToAlign.map((t) => normalizeToken(t.text));
+      const displayWords = [
+        ...(title ? collectWords(title) : []),
+        ...(content ? collectWords(content) : []),
+      ].map(normalizeToken);
 
-    const alignment = alignSpokenToDisplay(spoken, displayWords);
-    if (!alignment.enabled) return;
+      const alignment = alignSpokenToDisplay(spoken, displayWords);
+      if (!alignment.enabled) return;
+      timingToDisplay = alignment.timingToDisplay;
+    }
 
     const spans: HTMLElement[] = [];
     let start = 0;
@@ -159,8 +209,16 @@ export function useReadAlong(args: UseReadAlongArgs): UseReadAlongResult {
       spans.push(...wrapWords(content, start).elements);
     }
 
+    if (paced) {
+      // Every displayed token is its own timing, so timing i is span i.
+      const words = spans.map((span) => span.textContent ?? "");
+      if (words.length === 0) return;
+      timingToDisplay = Int32Array.from(words, (_, index) => index);
+      setPaceTimings(buildPacedTimings(words, BASE_WPM));
+    }
+
     spansRef.current = spans;
-    mapRef.current = alignment.timingToDisplay;
+    mapRef.current = timingToDisplay;
     setHighlightingActive(true);
 
     return () => {
@@ -170,41 +228,126 @@ export function useReadAlong(args: UseReadAlongArgs): UseReadAlongResult {
       if (title) unwrapWords(title);
       if (content) unwrapWords(content);
     };
-  }, [timings, highlightEnabled, titleRef, contentRef, clearActive]);
+  }, [timingsToAlign, paced, highlightEnabled, titleRef, contentRef, clearActive, contentVersion]);
 
-  // 2) rAF active-word tracking while playing.
+  // 2) Media-clock painting. Ranges connect spaces and nested inline markup
+  // without adding layout boxes or painting the controls between title/body.
   useEffect(() => {
-    if (!highlightingActive || !isPlaying || !timings) return;
+    if (!highlightingActive || !timings) return;
+
+    const continuous = highlightMode === "continuous" && supportsContinuousHighlight();
+    if (!continuous && !isPlaying) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const spans = spansRef.current;
+    const progressTimings: { displayIdx: number; startMs: number; endMs: number }[] = [];
+    if (continuous) {
+      timings.forEach((timing, index) => {
+        const displayIdx = map[index];
+        const previous = progressTimings[index - 1];
+        if (displayIdx < 0) {
+          progressTimings.push(previous ?? { displayIdx: -1, startMs: 0, endMs: 0 });
+        } else if (previous?.displayIdx === displayIdx) {
+          // One compound display token can have several spoken timings.
+          previous.endMs = Math.max(previous.endMs, timing.startMs + timing.durationMs);
+          progressTimings.push(previous);
+        } else {
+          progressTimings.push({ displayIdx, startMs: timing.startMs, endMs: timing.startMs + timing.durationMs });
+        }
+      });
+    }
+    const sections = continuous
+      ? [titleRef.current, contentRef.current].flatMap((container) => {
+          const sectionSpans = spans.filter((span) => container?.contains(span));
+          if (!sectionSpans.length) return [];
+          const range = document.createRange();
+          range.setStart(sectionSpans[0], 0);
+          range.collapse(true);
+          return [{ range, spans: sectionSpans, start: Number(sectionSpans[0].dataset.raIndex) }];
+        })
+      : [];
+    const highlight = continuous ? new Highlight(...sections.map(({ range }) => range)) : null;
+    if (highlight) CSS.highlights.set("read-along-completed", highlight);
 
     let frame = 0;
-    const loop = () => {
+    let paintedBoundary = -1;
+    const paint = () => {
       const el = getMediaElement();
-      const map = mapRef.current;
-      if (el && map) {
-        if (el.ended) {
+      if (el) {
+        const mediaMs = el.currentTime * 1000;
+        const last = timings[timings.length - 1];
+        const complete = el.ended || mediaMs >= last.startMs + last.durationMs;
+        const ti = activeTimingIndex(timings, mediaMs);
+        const step = ti >= 0 ? progressTimings[ti] : undefined;
+        const displayIdx = continuous
+          ? (complete ? -1 : step?.displayIdx ?? -1)
+          : (ti >= 0 ? map[ti] : -1);
+        if (continuous) {
+          const boundary = complete ? spans.length : Math.max(0, displayIdx);
+          if (boundary !== paintedBoundary) {
+            for (const section of sections) {
+              const local = boundary - section.start;
+              if (local >= section.spans.length) {
+                const end = section.spans[section.spans.length - 1];
+                section.range.setEnd(end, end.childNodes.length);
+              } else {
+                section.range.setEnd(section.spans[Math.max(0, local)], 0);
+              }
+            }
+            paintedBoundary = boundary;
+          }
+          applyActive(displayIdx, isPlaying);
+          if (displayIdx >= 0 && step) {
+            const span = spans[displayIdx];
+            const durationMs = step.endMs - step.startMs;
+            const fraction = durationMs > 0
+              ? Math.min(1, Math.max(0, (mediaMs - step.startMs) / durationMs))
+              : 1;
+            span.classList.remove("ra-active");
+            span.classList.add("ra-progress");
+            span.style.setProperty("--ra-progress", `${fraction * 100}%`);
+          }
+        } else if (el.ended) {
           applyActive(-1);
         } else {
-          const mediaMs = el.currentTime * 1000;
-          const ti = activeTimingIndex(timings, mediaMs);
-          applyActive(ti >= 0 ? map[ti] : -1);
+          applyActive(displayIdx);
         }
       }
+    };
+    const loop = () => {
+      paint();
       frame = requestAnimationFrame(loop);
     };
-    frame = requestAnimationFrame(loop);
+    const el = getMediaElement();
+    const events: MediaClockEvent[] = ["seeking", "seeked", "timeupdate", "ended", "play"];
+    if (continuous) {
+      clearActive();
+      paint();
+      events.forEach((event) => el?.addEventListener(event, paint));
+    }
+    if (isPlaying) frame = requestAnimationFrame(loop);
 
-    return () => cancelAnimationFrame(frame);
-  }, [highlightingActive, isPlaying, timings, getMediaElement, applyActive]);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (continuous) {
+        events.forEach((event) => el?.removeEventListener(event, paint));
+        if (CSS.highlights.get("read-along-completed") === highlight) {
+          CSS.highlights.delete("read-along-completed");
+        }
+        clearActive();
+      }
+    };
+  }, [highlightingActive, isPlaying, timings, getMediaElement, applyActive, clearActive, highlightMode, titleRef, contentRef, contentVersion]);
 
   // 3) Clear the highlight when the clip ends (distinct from pause, which holds).
   useEffect(() => {
-    if (!highlightingActive) return;
+    if (!highlightingActive || (highlightMode === "continuous" && supportsContinuousHighlight())) return;
     const el = getMediaElement();
     if (!el) return;
     const onEnded = () => clearActive();
     el.addEventListener("ended", onEnded);
     return () => el.removeEventListener("ended", onEnded);
-  }, [highlightingActive, isPlaying, getMediaElement, clearActive]);
+  }, [highlightingActive, isPlaying, getMediaElement, clearActive, highlightMode]);
 
   // 4) Track prefers-reduced-motion live so auto-scroll can pick instant vs smooth.
   useEffect(() => {
@@ -218,5 +361,5 @@ export function useReadAlong(args: UseReadAlongArgs): UseReadAlongResult {
     return () => mq.removeEventListener?.("change", onChange);
   }, []);
 
-  return { highlightingActive };
+  return { highlightingActive, pacedDurationMs: paced ? timelineEndMs(paceTimings) : 0 };
 }

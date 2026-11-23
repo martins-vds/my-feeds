@@ -9,10 +9,13 @@ import {
   LinearProgress,
   Menu,
   MenuItem,
+  Slider,
 } from "@mui/material";
 import PlayIcon from "@mui/icons-material/PlayArrow";
 import PauseIcon from "@mui/icons-material/Pause";
 import RetryIcon from "@mui/icons-material/Replay";
+import VolumeUpIcon from "@mui/icons-material/VolumeUp";
+import VolumeOffIcon from "@mui/icons-material/VolumeOff";
 import type { AudioStatus, UseAudioPlayerResult } from "../hooks/useAudioPlayer";
 import { Waveform } from "./Waveform";
 import { PLAYBACK_SPEEDS } from "../constants/audio";
@@ -25,6 +28,9 @@ interface AudioPlayerProps {
   audioUrl?: string | null;
   /** Optional initial duration. */
   durationSeconds?: number;
+  onSpeedMenuOpenChange?: (open: boolean) => void;
+  /** When given, the error state offers a way out to silent reading. */
+  onReadSilently?: () => void;
 }
 
 /**
@@ -40,16 +46,18 @@ function formatTime(seconds: number): string {
  * Audio player component for TTS playback.
  *
  * Controlled/presentational: all player state and handlers come from the
- * `player` prop (the parent owns `useAudioPlayer`). Supports:
- * - Lazy audio generation on first listen
+ * `player` prop (the parent owns `useAudioPlayer`). Renders nothing while idle,
+ * because `StartReadingButton` owns the idle state. Supports:
  * - Play/pause toggle
  * - Progress bar with current time
- * - Error handling with retry
+ * - Error handling with retry, and a way out to silent reading
  */
 export function AudioPlayer({
   player,
   audioUrl: initialAudioUrl,
   durationSeconds: initialDuration,
+  onSpeedMenuOpenChange,
+  onReadSilently,
 }: AudioPlayerProps) {
   const {
     status,
@@ -63,9 +71,17 @@ export function AudioPlayer({
     seek,
     playbackRate,
     setPlaybackRate,
+    volume,
+    isMuted,
+    setVolume,
+    toggleMute,
   } = player;
 
   const [speedAnchor, setSpeedAnchor] = useState<null | HTMLElement>(null);
+  useEffect(() => {
+    onSpeedMenuOpenChange?.(Boolean(speedAnchor));
+    return () => onSpeedMenuOpenChange?.(false);
+  }, [speedAnchor, onSpeedMenuOpenChange]);
 
   // Count seconds elapsed while audio is being generated so the wait shows
   // visible progress instead of a spinner that looks frozen.
@@ -87,10 +103,6 @@ export function AudioPlayer({
   const effectiveDuration = durationSeconds ?? initialDuration;
   const effectiveStatus: AudioStatus = effectiveUrl && status === "idle" ? "ready" : status;
 
-  const handleListenClick = () => {
-    generateAudio();
-  };
-
   const handleRetryClick = () => {
     generateAudio();
   };
@@ -101,21 +113,9 @@ export function AudioPlayer({
     }
   };
 
-  // Idle state - show listen button
+  // Idle state - nothing to show; StartReadingButton owns it
   if (effectiveStatus === "idle" || (!effectiveUrl && status === "idle")) {
-    return (
-      <Button
-        onClick={handleListenClick}
-        aria-label="Listen to article"
-        color="primary"
-        variant="outlined"
-        size="small"
-        startIcon={<PlayIcon />}
-        data-testid="listen-button"
-      >
-        Listen to article
-      </Button>
-    );
+    return null;
   }
 
   // Loading state (brief: fetching audio status or an existing file)
@@ -199,6 +199,16 @@ export function AudioPlayer({
             <RetryIcon />
           </IconButton>
         </Tooltip>
+        {onReadSilently && (
+          <Button
+            onClick={onReadSilently}
+            size="small"
+            variant="outlined"
+            data-testid="audio-read-silently"
+          >
+            Read silently
+          </Button>
+        )}
       </Box>
     );
   }
@@ -209,7 +219,11 @@ export function AudioPlayer({
   return (
     <Box
       sx={{
-        display: "flex",
+        display: "grid",
+        gridTemplateColumns: {
+          xs: "44px minmax(0, 1fr) 44px",
+          sm: "44px minmax(80px, 1fr) auto 44px auto",
+        },
         alignItems: "center",
         gap: 1,
         width: "100%",
@@ -220,11 +234,12 @@ export function AudioPlayer({
         aria-label={isPlaying ? "Pause" : "Play"}
         color="primary"
         data-testid="play-pause-button"
+        sx={{ width: 44, height: 44 }}
       >
         {isPlaying ? <PauseIcon /> : <PlayIcon />}
       </IconButton>
 
-      <Box sx={{ flexGrow: 1 }}>
+      <Box sx={{ minWidth: 0, gridColumn: { xs: "2 / 4", sm: "auto" } }}>
         <Waveform audioUrl={effectiveUrl} progress={progress} onSeek={handleSeek} />
       </Box>
 
@@ -233,6 +248,7 @@ export function AudioPlayer({
         sx={{
           color: "text.secondary",
           minWidth: 45,
+          gridColumn: { xs: "1 / 3", sm: "auto" },
         }}
       >
         {effectiveDuration
@@ -265,6 +281,33 @@ export function AudioPlayer({
           </MenuItem>
         ))}
       </Menu>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, gridColumn: { xs: "1 / -1", sm: "auto" } }}>
+        <Tooltip title={isMuted ? "Unmute audio" : "Mute audio"}>
+          <IconButton
+            onClick={toggleMute}
+            aria-label={isMuted ? "Unmute audio" : "Mute audio"}
+            aria-pressed={isMuted}
+            color="primary"
+            sx={{ width: 44, height: 44 }}
+          >
+            {isMuted ? <VolumeOffIcon /> : <VolumeUpIcon />}
+          </IconButton>
+        </Tooltip>
+        <Slider
+          aria-label="Audio volume"
+          min={0}
+          max={100}
+          step={1}
+          value={Math.round(volume * 100)}
+          onChange={(_, value) => {
+            if (typeof value === "number") setVolume(value / 100);
+          }}
+          getAriaValueText={(value) => `${value}%`}
+          valueLabelDisplay="auto"
+          valueLabelFormat={(value) => `${value}%`}
+          sx={{ width: { xs: "auto", sm: 80 }, flexGrow: { xs: 1, sm: 0 }, mx: 1 }}
+        />
+      </Box>
     </Box>
   );
 }
