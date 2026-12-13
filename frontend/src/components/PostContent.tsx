@@ -3,7 +3,7 @@
  */
 
 import React, { useId, useMemo, useState } from "react";
-import { Alert, Box, Button, Typography, Checkbox, FormControlLabel } from "@mui/material";
+import { Alert, Box, Button, Typography } from "@mui/material";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import DOMPurify from "dompurify";
 import { hasReadableContent } from "../utils/readableContent";
@@ -93,9 +93,8 @@ export const PostContent = React.forwardRef<HTMLDivElement, PostContentProps>(fu
 ) {
   // Use content if available, fall back to summary
   const displayContent = content || summary;
-  const { allowed, setAllowed, canOptIn, operatorAllowed } = usePublisherImages(userId);
+  const { allowed, operatorAllowed } = usePublisherImages(userId);
   const { appearance } = useReadingAppearance(userId);
-  const [imageError, setImageError] = useState<string | null>(null);
   const [showImageDetails, setShowImageDetails] = useState(false);
   const imagePrivacyId = useId();
 
@@ -126,36 +125,8 @@ export const PostContent = React.forwardRef<HTMLDivElement, PostContentProps>(fu
 
   return (
     <>
-      <Box sx={{ mb: 2 }}>
-        {operatorAllowed ? (
-          <>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={allowed}
-                  disabled={!canOptIn}
-                  onChange={(_, checked) => {
-                    setImageError(null);
-                    try {
-                      setAllowed(checked);
-                    } catch (err) {
-                      setImageError(
-                        `Unable to save image consent${err instanceof Error ? `: ${err.message}` : "."}`
-                      );
-                    }
-                  }}
-                  slotProps={{ input: { "aria-describedby": imagePrivacyId } }}
-                />
-              }
-              label="Load publisher images for this account"
-            />
-            <Typography id={imagePrivacyId} variant="body2" color="text.secondary">
-              Images are blocked by default. Loading them shares your IP address and may reveal
-              which article you are reading to the publisher. This choice applies only to your
-              account.
-            </Typography>
-          </>
-        ) : (
+      {!operatorAllowed && (
+        <Box sx={{ mb: 2 }}>
           <Alert
             severity="warning"
             icon={false}
@@ -205,12 +176,7 @@ export const PostContent = React.forwardRef<HTMLDivElement, PostContentProps>(fu
               )}
             </Box>
           </Alert>
-        )}
-      </Box>
-      {imageError && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {imageError}
-        </Alert>
+        </Box>
       )}
       <Box
         ref={ref}

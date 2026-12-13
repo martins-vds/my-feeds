@@ -63,12 +63,16 @@ test("settings image consent stays off until explicitly enabled and can be revok
   await mockApi(page, "**/api/posts/settings-images", post);
   await page.goto("/posts/settings-images");
   await expect(page.getByTestId("post-content").locator("img")).not.toHaveAttribute("src");
+  await expect(page.getByRole("checkbox", { name: /load publisher images/i })).toHaveCount(0);
+  await expect(page.getByText(/Images are blocked by default/)).toHaveCount(0);
   expect(requests).toEqual([]);
   await page.goto("/settings");
   const consent = page.getByRole("checkbox", { name: /load publisher images/i });
   await expect(consent).not.toBeChecked();
   await consent.check();
   await page.goto("/posts/settings-images");
+  await expect(page.getByRole("checkbox", { name: /load publisher images/i })).toHaveCount(0);
+  await expect(page.getByText(/Images are blocked by default/)).toHaveCount(0);
   await expect(page.getByRole("img", { name: "Article image" })).toHaveAttribute(
     "src",
     "https://publisher.example/image"
@@ -78,6 +82,27 @@ test("settings image consent stays off until explicitly enabled and can be revok
   await consent.uncheck();
   await page.goto("/posts/settings-images");
   await expect(page.getByTestId("post-content").locator("img")).not.toHaveAttribute("src");
+});
+
+test("settings reports a failed image consent save without enabling it", async ({
+  authedPage: page,
+}) => {
+  await setupReaderApi(page);
+  await page.goto("/settings");
+  const consent = page.getByRole("checkbox", { name: /load publisher images/i });
+  await expect(consent).toBeVisible();
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("almanac:publisher-images:")) {
+        throw new DOMException("Storage unavailable", "QuotaExceededError");
+      }
+      write.call(this, key, value);
+    };
+  });
+  await consent.click();
+  await expect(page.getByRole("alert")).toContainText("Unable to save image consent");
+  await expect(consent).not.toBeChecked();
 });
 
 test("settings reports a failed save instead of claiming success", async ({ authedPage: page }) => {

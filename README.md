@@ -13,7 +13,8 @@ RSS Feed Reader Progressive Web App with OAuth authentication, category-based fe
   internal padding.
 - **Reader Settings**: Settings saves article font size, line height, and left or
   justified alignment per account on this device. These CSS-only preferences do
-  not change read-along word indices or timings. Expand/collapse arrows in feed
+  not change read-along word indices or timings. Publisher image consent is
+  managed in Settings, rather than repeated on every article. Expand/collapse arrows in feed
   navigation do not select a category or close the mobile drawer.
 - **Consistent Reading Controls**: When inline controls scroll out of view,
   audio and silent reading use the same bottom-center dock on phones and desktops.

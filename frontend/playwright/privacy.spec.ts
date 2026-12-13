@@ -43,7 +43,10 @@ test("publisher resources stay blocked until account consent, including list ico
   await page.goto("/posts/privacy-post");
   await expect(page.getByText("Private body")).toBeVisible();
   expect(requested).toEqual([]);
+  await expect(page.getByRole("checkbox", { name: /load publisher images/i })).toHaveCount(0);
+  await page.goto("/settings");
   await page.getByRole("checkbox", { name: /load publisher images/i }).check();
+  await page.goto("/posts/privacy-post");
   await expect(page.getByRole("img", { name: "Publisher illustration" })).toHaveAttribute(
     "src",
     "https://tracker.example/pixel"
@@ -51,7 +54,9 @@ test("publisher resources stay blocked until account consent, including list ico
   await expect.poll(() => requested.includes("https://tracker.example/pixel")).toBe(true);
   expect(requested).not.toContain("https://tracker.example/css");
   expect(requested).not.toContain("https://tracker.example/source");
+  await page.goto("/settings");
   await page.getByRole("checkbox", { name: /load publisher images/i }).uncheck();
+  await page.goto("/posts/privacy-post");
   await expect(page.getByTestId("post-content").locator("img")).not.toHaveAttribute("src");
   await expect(page.getByRole("img", { name: "Publisher illustration" })).toHaveCount(0);
 });

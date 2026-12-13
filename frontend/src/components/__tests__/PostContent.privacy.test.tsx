@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { PostContent } from "../PostContent";
 
 const html = `<p style="background-image:url(https://tracker.example/css)">Article</p>
@@ -24,44 +24,45 @@ describe("publisher image consent", () => {
         .querySelector("[src], [srcset], [poster], [style], svg, video")
     ).toBeNull();
     expect(container.querySelector("img")).toHaveAttribute("hidden");
-    expect(screen.getByText(/IP address/i)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByText(/IP address/i)).not.toBeInTheDocument();
   });
 
-  it("allows sanitized images only after explicit consent and lets the user turn them off", () => {
+  it("does not repeat image preferences on articles with saved consent", () => {
+    localStorage.setItem("almanac:publisher-images:v1:alice", "true");
     const { container } = render(<PostContent content={html} summary={null} userId="alice" />);
-    fireEvent.click(screen.getByRole("checkbox", { name: /load publisher images/i }));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByText(/IP address/i)).not.toBeInTheDocument();
+    expect(container.querySelector("img")).toHaveAttribute("src", "https://tracker.example/pixel");
+  });
+
+  it("responds to saved image consent and its revocation", () => {
+    const { container } = render(<PostContent content={html} summary={null} userId="alice" />);
+    act(() => {
+      localStorage.setItem("almanac:publisher-images:v1:alice", "true");
+      window.dispatchEvent(new Event("almanac:publisher-images-change"));
+    });
     expect(container.querySelector("img")).toHaveAttribute("src", "https://tracker.example/pixel");
     expect(container.querySelector("img")).toHaveAttribute("referrerpolicy", "no-referrer");
     expect(container.querySelector("img")).not.toHaveAttribute("onerror");
     expect(container.querySelector("img")).not.toHaveAttribute("srcset");
     expect(container.querySelector("img")).not.toHaveAttribute("hidden");
-    fireEvent.click(screen.getByRole("checkbox", { name: /load publisher images/i }));
+    act(() => {
+      localStorage.setItem("almanac:publisher-images:v1:alice", "false");
+      window.dispatchEvent(new Event("almanac:publisher-images-change"));
+    });
     expect(container.querySelector("[src]")).toBeNull();
   });
 
   it("never inherits another account's opt-in on an identity change", () => {
+    localStorage.setItem("almanac:publisher-images:v1:alice", "true");
     const { container, rerender } = render(
       <PostContent content={html} summary={null} userId="alice" />
     );
-    fireEvent.click(screen.getByRole("checkbox", { name: /load publisher images/i }));
+    expect(container.querySelector("img")).toHaveAttribute("src", "https://tracker.example/pixel");
     rerender(<PostContent content={html} summary={null} userId="bob" />);
     expect(container.querySelector("[src]")).toBeNull();
-    expect(screen.getByRole("checkbox")).not.toBeChecked();
-  });
-
-  it("reports a storage failure without enabling publisher images", () => {
-    const { container } = render(<PostContent content={html} summary={null} userId="alice" />);
-    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("Storage unavailable", "QuotaExceededError");
-    });
-    try {
-      fireEvent.click(screen.getByRole("checkbox", { name: /load publisher images/i }));
-      expect(screen.getByRole("alert")).toHaveTextContent("Unable to save image consent");
-      expect(screen.getByRole("checkbox")).not.toBeChecked();
-      expect(container.querySelector("[src]")).toBeNull();
-    } finally {
-      write.mockRestore();
-    }
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("replaces an unavailable opt-in with a compact security warning", () => {
