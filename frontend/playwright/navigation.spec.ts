@@ -26,6 +26,27 @@ test("mobile cards use narrow side margins without horizontal overflow", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+for (const width of [320, 390]) {
+  test(`mobile article uses narrow outer margins at ${width}px`, async ({ authedPage: page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const post = makePostDetail("article-feed", {
+      id: "article-margins",
+      title: "Agent Factory: Designing the open agentic web stack",
+      author: "Yina Arenas and Ulrich Homann",
+    });
+    await setupReaderApi(page);
+    await mockApi(page, "**/api/posts/article-margins", post);
+    await page.goto("/posts/article-margins");
+    const article = page.getByTestId("post-title").locator("..");
+    await expect(article).toBeVisible();
+    const bounds = await article.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBe(8);
+    expect(bounds!.x + bounds!.width).toBe(width - 8);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
 for (const group of ["Technology", "Uncategorized"]) {
   test(`expanding ${group} does not select a scope or close mobile navigation`, async ({
     authedPage: page,

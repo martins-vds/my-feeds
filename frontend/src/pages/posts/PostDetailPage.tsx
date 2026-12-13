@@ -265,7 +265,7 @@ export const PostDetailPage: React.FC = () => {
   // Loading state
   if (loading) {
     return (
-      <Container maxWidth="md" sx={{ py: 3 }}>
+      <Container maxWidth="md" disableGutters sx={{ py: 3, px: { xs: 0, sm: 3 } }}>
         <Box
           sx={{
             display: "flex",
@@ -274,11 +274,14 @@ export const PostDetailPage: React.FC = () => {
             mb: 2,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
             <IconButton onClick={handleBack} data-testid="back-button" aria-label="Go back">
               <ArrowBackIcon />
             </IconButton>
-            <Breadcrumbs aria-label="breadcrumb">
+            <Breadcrumbs
+              aria-label="breadcrumb"
+              sx={{ minWidth: 0, "& .MuiBreadcrumbs-li": { maxWidth: "100%" } }}
+            >
               <Link component={RouterLink} to={backTo} underline="hover" color="inherit">
                 Posts
               </Link>
@@ -295,7 +298,7 @@ export const PostDetailPage: React.FC = () => {
   // Error state
   if (error) {
     return (
-      <Container maxWidth="md" sx={{ py: 4 }}>
+      <Container maxWidth="md" disableGutters sx={{ py: 4, px: { xs: 0, sm: 3 } }}>
         <Box sx={{ mb: 2 }}>
           <IconButton onClick={handleBack} data-testid="back-button">
             <ArrowBackIcon />
@@ -380,7 +383,11 @@ export const PostDetailPage: React.FC = () => {
   };
 
   return (
-    <Container maxWidth="md" sx={{ pt: 3, pb: "calc(104px + env(safe-area-inset-bottom))" }}>
+    <Container
+      maxWidth="md"
+      disableGutters
+      sx={{ pt: 3, pb: "calc(104px + env(safe-area-inset-bottom))", px: { xs: 0, sm: 3 } }}
+    >
       {/* Header with back button and actions */}
       <Box
         sx={{
@@ -390,11 +397,14 @@ export const PostDetailPage: React.FC = () => {
           mb: 2,
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
           <IconButton onClick={handleBack} data-testid="back-button" aria-label="Go back">
             <ArrowBackIcon />
           </IconButton>
-          <Breadcrumbs aria-label="breadcrumb">
+          <Breadcrumbs
+            aria-label="breadcrumb"
+            sx={{ minWidth: 0, "& .MuiBreadcrumbs-li": { maxWidth: "100%" } }}
+          >
             <Link component={RouterLink} to={backTo} underline="hover" color="inherit">
               Posts
             </Link>
@@ -409,7 +419,7 @@ export const PostDetailPage: React.FC = () => {
             </Typography>
           </Breadcrumbs>
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
           <ReadStateToggle postId={post.id} isRead={post.isRead} onToggle={handleToggleReadState} />
           <Tooltip title="Open original article">
             <IconButton

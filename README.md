@@ -9,7 +9,8 @@ RSS Feed Reader Progressive Web App with OAuth authentication, category-based fe
 - **Unified Post View**: Browse latest posts across all subscribed feeds
 - **Shared Feed Navigation**: Open the header menu on any signed-in page to
   browse feeds and categories. Selecting a scope returns to the filtered reader;
-  mobile cards use narrow side margins without changing their internal padding.
+  mobile cards and article pages use narrow side margins without changing their
+  internal padding.
 - **Reader Settings**: Settings saves article font size, line height, and left or
   justified alignment per account on this device. These CSS-only preferences do
   not change read-along word indices or timings. Expand/collapse arrows in feed

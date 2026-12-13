@@ -199,7 +199,12 @@ export function ReaderLayout({ children }: { children: ReactNode }) {
           )}
           <Box
             component="main"
-            sx={{ flexGrow: 1, minWidth: 0, p: isReader ? { xs: 1, sm: 2 } : 2 }}
+            sx={{
+              flexGrow: 1,
+              minWidth: 0,
+              p: isReader ? { xs: 1, sm: 2 } : 2,
+              px: location.pathname.startsWith("/posts/") ? { xs: 1, sm: 2 } : undefined,
+            }}
           >
             {actionError && (
               <Alert severity="error" sx={{ mb: 2 }}>
