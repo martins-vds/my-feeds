@@ -10,7 +10,8 @@ RSS Feed Reader Progressive Web App with OAuth authentication, category-based fe
 - **Shared Feed Navigation**: Open the header menu on any signed-in page to
   browse feeds and categories. Selecting a scope returns to the filtered reader;
   mobile cards and article pages use narrow side margins without changing their
-  internal padding.
+  internal padding. Desktop articles fill the available space beside the sidebar
+  with 16px outer gutters.
 - **Reader Settings**: Settings saves article font size, line height, and left or
   justified alignment per account on this device. These CSS-only preferences do
   not change read-along word indices or timings. Publisher image consent is

@@ -265,7 +265,7 @@ export const PostDetailPage: React.FC = () => {
   // Loading state
   if (loading) {
     return (
-      <Container maxWidth="md" disableGutters sx={{ py: 3, px: { xs: 0, sm: 3 } }}>
+      <Container maxWidth={false} disableGutters sx={{ py: 3 }}>
         <Box
           sx={{
             display: "flex",
@@ -298,7 +298,7 @@ export const PostDetailPage: React.FC = () => {
   // Error state
   if (error) {
     return (
-      <Container maxWidth="md" disableGutters sx={{ py: 4, px: { xs: 0, sm: 3 } }}>
+      <Container maxWidth={false} disableGutters sx={{ py: 4 }}>
         <Box sx={{ mb: 2 }}>
           <IconButton onClick={handleBack} data-testid="back-button">
             <ArrowBackIcon />
@@ -384,9 +384,9 @@ export const PostDetailPage: React.FC = () => {
 
   return (
     <Container
-      maxWidth="md"
+      maxWidth={false}
       disableGutters
-      sx={{ pt: 3, pb: "calc(104px + env(safe-area-inset-bottom))", px: { xs: 0, sm: 3 } }}
+      sx={{ pt: 3, pb: "calc(104px + env(safe-area-inset-bottom))" }}
     >
       {/* Header with back button and actions */}
       <Box

@@ -47,6 +47,30 @@ for (const width of [320, 390]) {
   });
 }
 
+for (const sidebarOpen of [true, false]) {
+  test(`desktop article fills available width with sidebar ${sidebarOpen ? "open" : "closed"}`, async ({
+    authedPage: page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.addInitScript((open) => {
+      localStorage.setItem("myfeeds.sidebarOpen", String(open));
+    }, sidebarOpen);
+    await setupReaderApi(page);
+    const post = makePostDetail("article-feed", { id: "desktop-article" });
+    await mockApi(page, "**/api/posts/desktop-article", post);
+    await page.goto("/posts/desktop-article");
+    const article = page.getByTestId("post-title").locator("..");
+    await expect(article).toBeVisible();
+    const main = await page.getByRole("main").boundingBox();
+    const bounds = await article.boundingBox();
+    expect(main).not.toBeNull();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x - main!.x).toBe(16);
+    expect(main!.x + main!.width - bounds!.x - bounds!.width).toBe(16);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1920);
+  });
+}
+
 for (const group of ["Technology", "Uncategorized"]) {
   test(`expanding ${group} does not select a scope or close mobile navigation`, async ({
     authedPage: page,
