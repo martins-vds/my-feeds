@@ -118,9 +118,9 @@ test.describe("Reader — sidebar navigation", () => {
 
         const sidebar = page.getByTestId("feed-sidebar");
         await expect(sidebar.getByRole("button", { name: /All items/ })).toBeVisible();
-        await expect(sidebar.getByRole("button", { name: /Technology/ })).toBeVisible();
-        await expect(sidebar.getByRole("button", { name: /News/ })).toBeVisible();
-        await expect(sidebar.getByRole("button", { name: /Uncategorized/ })).toBeVisible();
+        await expect(sidebar.getByRole("button", { name: /^Technology/ })).toBeVisible();
+        await expect(sidebar.getByRole("button", { name: /^News/ })).toBeVisible();
+        await expect(sidebar.getByRole("button", { name: /^Uncategorized/ })).toBeVisible();
         // Total unread badge (3 + 5 + 2).
         await expect(sidebar.getByText("10")).toBeVisible();
     });
@@ -129,7 +129,7 @@ test.describe("Reader — sidebar navigation", () => {
         await setupReaderApi(page, READER);
         await page.goto("/posts");
 
-        await page.getByTestId("feed-sidebar").getByRole("button", { name: /Technology/ }).click();
+        await page.getByTestId("feed-sidebar").getByRole("button", { name: /^Technology/ }).click();
 
         await expect(page).toHaveURL(/category=cat-tech/);
         await expect(page.getByRole("heading", { name: "Technology" })).toBeVisible();
@@ -141,7 +141,7 @@ test.describe("Reader — sidebar navigation", () => {
 
         const sidebar = page.getByTestId("feed-sidebar");
         // Selecting the category also expands it, revealing its feeds.
-        await sidebar.getByRole("button", { name: /Technology/ }).click();
+        await sidebar.getByRole("button", { name: /^Technology/ }).click();
         await sidebar.getByRole("button", { name: /Tech Blog/ }).click();
 
         await expect(page).toHaveURL(/feed=feed-tech/);
@@ -152,7 +152,7 @@ test.describe("Reader — sidebar navigation", () => {
         await setupReaderApi(page, READER);
         await page.goto("/posts");
 
-        await page.getByTestId("feed-sidebar").getByRole("button", { name: /Uncategorized/ }).click();
+        await page.getByTestId("feed-sidebar").getByRole("button", { name: /^Uncategorized/ }).click();
 
         await expect(page).toHaveURL(/category=none/);
         await expect(page.getByRole("heading", { name: "Uncategorized" })).toBeVisible();

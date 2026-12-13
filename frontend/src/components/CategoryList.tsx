@@ -433,14 +433,20 @@ export function CategoryList({
                   </IconButton>
                 }
               >
+                <IconButton
+                  onClick={() => toggleExpand(category.id)}
+                  aria-label={`${isExpanded ? "Collapse" : "Expand"} ${category.name}`}
+                  aria-expanded={isExpanded}
+                  aria-controls={isExpanded ? `category-feeds-${category.id}` : undefined}
+                  sx={{ ml: 1, minWidth: 44, minHeight: 44 }}
+                >
+                  {isExpanded ? <ExpandMoreIcon /> : <ChevronRightIcon />}
+                </IconButton>
                 <ListItemButton
                   selected={isSelected}
                   onClick={() => handleCategoryClick(category.id)}
-                  sx={{ pr: 7 }}
+                  sx={{ pr: 7, pl: 0.5, minWidth: 0 }}
                 >
-                  <ListItemIcon sx={{ minWidth: 36 }}>
-                    {isExpanded ? <ExpandMoreIcon /> : <ChevronRightIcon />}
-                  </ListItemIcon>
                   <ListItemIcon sx={{ minWidth: 36 }}>
                     {isExpanded ? <FolderOpenIcon color="primary" /> : <FolderIcon />}
                   </ListItemIcon>
@@ -462,7 +468,12 @@ export function CategoryList({
               </ListItem>
 
               {/* Nested feeds */}
-              <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+              <Collapse
+                id={`category-feeds-${category.id}`}
+                in={isExpanded}
+                timeout="auto"
+                unmountOnExit
+              >
                 {feedsLoading ? (
                   <FeedRowsSkeleton />
                 ) : (
@@ -503,21 +514,29 @@ export function CategoryList({
                 </IconButton>
               }
             >
+              <IconButton
+                onClick={() => toggleExpand(UNCATEGORIZED_KEY)}
+                aria-label={`${expandedCategories.has(UNCATEGORIZED_KEY) ? "Collapse" : "Expand"} Uncategorized`}
+                aria-expanded={expandedCategories.has(UNCATEGORIZED_KEY)}
+                aria-controls={
+                  expandedCategories.has(UNCATEGORIZED_KEY) ? "uncategorized-feeds" : undefined
+                }
+                sx={{ ml: 1, minWidth: 44, minHeight: 44 }}
+              >
+                {expandedCategories.has(UNCATEGORIZED_KEY) ? (
+                  <ExpandMoreIcon />
+                ) : (
+                  <ChevronRightIcon />
+                )}
+              </IconButton>
               <ListItemButton
                 selected={uncategorizedActive}
                 onClick={() => {
                   onSelectUncategorized?.();
                   toggleExpand(UNCATEGORIZED_KEY);
                 }}
-                sx={{ pr: 7 }}
+                sx={{ pr: 7, pl: 0.5, minWidth: 0 }}
               >
-                <ListItemIcon sx={{ minWidth: 36 }}>
-                  {expandedCategories.has(UNCATEGORIZED_KEY) ? (
-                    <ExpandMoreIcon />
-                  ) : (
-                    <ChevronRightIcon />
-                  )}
-                </ListItemIcon>
                 <ListItemIcon sx={{ minWidth: 36 }}>
                   <FolderIcon />
                 </ListItemIcon>
@@ -537,7 +556,12 @@ export function CategoryList({
                 )}
               </ListItemButton>
             </ListItem>
-            <Collapse in={expandedCategories.has(UNCATEGORIZED_KEY)} timeout="auto" unmountOnExit>
+            <Collapse
+              id="uncategorized-feeds"
+              in={expandedCategories.has(UNCATEGORIZED_KEY)}
+              timeout="auto"
+              unmountOnExit
+            >
               <FeedList
                 feeds={uncategorizedFeeds}
                 categories={categories}

@@ -8,6 +8,7 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import DOMPurify from "dompurify";
 import { hasReadableContent } from "../utils/readableContent";
 import { usePublisherImages } from "../hooks/usePublisherImages";
+import { useReadingAppearance } from "../hooks/useReadingAppearance";
 
 interface PostContentProps {
   content: string | null;
@@ -93,6 +94,8 @@ export const PostContent = React.forwardRef<HTMLDivElement, PostContentProps>(fu
   // Use content if available, fall back to summary
   const displayContent = content || summary;
   const { allowed, setAllowed, canOptIn, operatorAllowed } = usePublisherImages(userId);
+  const { appearance } = useReadingAppearance(userId);
+  const [imageError, setImageError] = useState<string | null>(null);
   const [showImageDetails, setShowImageDetails] = useState(false);
   const imagePrivacyId = useId();
 
@@ -131,15 +134,25 @@ export const PostContent = React.forwardRef<HTMLDivElement, PostContentProps>(fu
                 <Checkbox
                   checked={allowed}
                   disabled={!canOptIn}
-                  onChange={(_, checked) => setAllowed(checked)}
+                  onChange={(_, checked) => {
+                    setImageError(null);
+                    try {
+                      setAllowed(checked);
+                    } catch (err) {
+                      setImageError(
+                        `Unable to save image consent${err instanceof Error ? `: ${err.message}` : "."}`
+                      );
+                    }
+                  }}
                   slotProps={{ input: { "aria-describedby": imagePrivacyId } }}
                 />
               }
               label="Load publisher images for this account"
             />
             <Typography id={imagePrivacyId} variant="body2" color="text.secondary">
-              Images are blocked by default. Loading them shares your IP address and may reveal which
-              article you are reading to the publisher. This choice applies only to your account.
+              Images are blocked by default. Loading them shares your IP address and may reveal
+              which article you are reading to the publisher. This choice applies only to your
+              account.
             </Typography>
           </>
         ) : (
@@ -150,12 +163,17 @@ export const PostContent = React.forwardRef<HTMLDivElement, PostContentProps>(fu
             aria-label="Image security notice"
             sx={{ py: 0.5, "& .MuiAlert-message": { width: "100%", minWidth: 0 } }}
           >
-            <Box sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "22px minmax(0, 1fr)", sm: "22px minmax(0, max-content) auto" },
-              alignItems: "center",
-              columnGap: 1.5,
-            }}>
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: {
+                  xs: "22px minmax(0, 1fr)",
+                  sm: "22px minmax(0, max-content) auto",
+                },
+                alignItems: "center",
+                columnGap: 1.5,
+              }}
+            >
               <WarningAmberIcon sx={{ fontSize: 22, color: "warning.main" }} />
               <Typography variant="body2">Images disabled for security reasons.</Typography>
               <Button
@@ -175,19 +193,32 @@ export const PostContent = React.forwardRef<HTMLDivElement, PostContentProps>(fu
                 Learn more
               </Button>
               {showImageDetails && (
-                <Typography id={imagePrivacyId} variant="body2" sx={{ mt: 0.5, gridColumn: "2 / -1" }}>
+                <Typography
+                  id={imagePrivacyId}
+                  variant="body2"
+                  sx={{ mt: 0.5, gridColumn: "2 / -1" }}
+                >
                   Loading publisher images shares your IP address and may reveal which article you
-                  are reading to the publisher. Image loading is disabled by this app&apos;s operator.
+                  are reading to the publisher. Image loading is disabled by this app&apos;s
+                  operator.
                 </Typography>
               )}
             </Box>
           </Alert>
         )}
       </Box>
+      {imageError && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {imageError}
+        </Alert>
+      )}
       <Box
         ref={ref}
         data-testid="post-content"
         sx={{
+          fontSize: appearance.fontSize ? `${appearance.fontSize}px` : undefined,
+          lineHeight: appearance.lineHeight,
+          textAlign: appearance.textAlign,
           // Typography styles for article content
           "& h1, & h2, & h3, & h4, & h5, & h6": {
             mt: 3,
@@ -199,7 +230,7 @@ export const PostContent = React.forwardRef<HTMLDivElement, PostContentProps>(fu
           "& h3": { fontSize: "1.25rem" },
           "& p": {
             my: 1.5,
-            lineHeight: 1.7,
+            lineHeight: appearance.lineHeight,
           },
           "& a": {
             color: "primary.main",

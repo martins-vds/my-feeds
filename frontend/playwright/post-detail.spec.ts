@@ -24,7 +24,7 @@ const postDetail = makePostDetail("feed-1", {
 
 async function setupDetailPage(page: import("@playwright/test").Page) {
   await mockApi(page, `**/api/posts/${postDetail.id}`, postDetail);
-  await mockApi(page, "**/api/categories", { categories: [] });
+  await mockApi(page, "**/api/categories", []);
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────
@@ -68,8 +68,9 @@ test.describe("Post Detail Page", () => {
     await page.goto(`/posts/${postDetail.id}`);
 
     // Post starts as unread (isRead: false)
-    const chip = page.getByText(/^(Read|Unread)$/);
+    const chip = page.getByTestId("read-state-chip");
     await expect(chip).toBeVisible();
+    await expect(chip).toHaveText("Unread");
   });
 
   test("navigates back to posts list when clicking back button", async ({ authedPage: page }) => {
@@ -91,7 +92,7 @@ test.describe("Post Detail Page", () => {
       { error: { code: "NOT_FOUND", message: "Post not found" } },
       { status: 404 }
     );
-    await mockApi(page, "**/api/categories", { categories: [] });
+    await mockApi(page, "**/api/categories", []);
 
     await page.goto(`/posts/${fakeId}`);
 
@@ -156,7 +157,7 @@ test.describe("Post Detail - no readable content", () => {
     authedPage: page,
   }) => {
     await mockApi(page, `**/api/posts/${commentsOnly.id}`, commentsOnly);
-    await mockApi(page, "**/api/categories", { categories: [] });
+    await mockApi(page, "**/api/categories", []);
 
     await page.goto(`/posts/${commentsOnly.id}`);
 

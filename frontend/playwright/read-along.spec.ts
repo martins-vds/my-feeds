@@ -73,7 +73,7 @@ async function setup(page: Page, opts: {
   const timings = opts.timings === undefined ? WORD_TIMINGS : opts.timings;
   const duration = opts.duration ?? 2.2;
   await mockApi(page, `**/api/posts/${post.id}`, { ...post, content: opts.content ?? post.content });
-  await mockApi(page, "**/api/categories", { categories: [] });
+  await mockApi(page, "**/api/categories", []);
   await page.route(`**/api/posts/${post.id}/audio`, (route) =>
     route.fulfill({
       status: 200,
@@ -304,7 +304,7 @@ const LONG_TIMINGS = ["Read", "Along", "Test", ...LONG_WORDS].map((text, i) => (
 
 async function setupLong(page: Page, wordMs = 40) {
   await mockApi(page, `**/api/posts/${longPost.id}`, longPost);
-  await mockApi(page, "**/api/categories", { categories: [] });
+  await mockApi(page, "**/api/categories", []);
   await page.route(`**/api/posts/${longPost.id}/audio`, (route) =>
     route.fulfill({
       status: 200,
@@ -343,6 +343,66 @@ function titleY(page: Page): Promise<number | null> {
     .getByTestId("post-title")
     .boundingBox()
     .then((box) => (box ? box.y : null));
+}
+
+for (const width of [320, 768, 1280]) {
+  test(`floating controls use the same horizontal bottom dock at ${width}px`, async ({
+    authedPage: page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await setupLong(page, 400);
+    await startLongPlayback(page);
+    await expect(page.getByTestId("floating-audio-controls")).toBeVisible({ timeout: 10000 });
+    const dock = await page.getByTestId("floating-audio-controls").boundingBox();
+    const play = await page.getByTestId("floating-play-button").boundingBox();
+    const speed = await page.getByTestId("floating-speed-button").boundingBox();
+    const mute = await page.getByTestId("floating-mute-button").boundingBox();
+    expect(Math.abs(dock!.x + dock!.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+    expect(800 - dock!.y - dock!.height).toBe(16);
+    expect(play!.x + play!.width).toBeLessThanOrEqual(speed!.x);
+    expect(speed!.x + speed!.width).toBeLessThanOrEqual(mute!.x);
+    expect(Math.abs(play!.y + play!.height / 2 - speed!.y - speed!.height / 2)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: testInfo.outputPath(`dock-${width}.png`) });
+  });
+}
+
+for (const mode of ["word", "continuous", "silent"]) {
+  test(`CSS appearance changes preserve ${mode} read-along words and playback`, async ({
+    authedPage: page,
+  }) => {
+    const currentIndex = () => page.evaluate((highlightMode) => {
+      const element = document.querySelector(highlightMode === "continuous" ? ".ra-progress" : ".ra-active");
+      return element ? Number(element.getAttribute("data-ra-index")) : -1;
+    }, mode);
+    await page.addInitScript((highlightMode) => {
+      localStorage.setItem("readAlong.highlightMode", highlightMode === "continuous" ? "continuous" : "word");
+      localStorage.setItem("almanac:reading-appearance:v1:e2e-user-00000000-0000-4000-a000-000000000001",
+        JSON.stringify({ fontSize: 22, lineHeight: 2, textAlign: "justify" }));
+    }, mode);
+    await setupLong(page, 400);
+    if (mode === "silent") {
+      await page.goto(`/posts/${longPost.id}`);
+      await waitForPlayer(page);
+      await page.getByTestId("read-mode-switch").click();
+    } else {
+      await startLongPlayback(page);
+    }
+    await expect(page.getByTestId("post-content").locator("p").first()).toHaveCSS("font-size", "22px");
+    await expect.poll(currentIndex, { timeout: 10000 }).toBeGreaterThan(3);
+    const firstWord = page.getByTestId("post-content").locator(".ra-word").first();
+    await firstWord.evaluate((element) => { element.setAttribute("data-preserved-word", "true"); });
+    const before = await currentIndex();
+    await page.evaluate(() => {
+      localStorage.setItem("almanac:reading-appearance:v1:e2e-user-00000000-0000-4000-a000-000000000001",
+        JSON.stringify({ fontSize: 18, lineHeight: 1.8, textAlign: "left" }));
+      window.dispatchEvent(new Event("almanac:reading-appearance-change"));
+    });
+    await expect(page.getByTestId("post-content").locator("p").first()).toHaveCSS("font-size", "18px");
+    await expect(firstWord).toHaveAttribute("data-preserved-word", "true");
+    await expect.poll(currentIndex, { timeout: 10000 }).toBeGreaterThan(before);
+  });
 }
 
 test.describe("Read-along auto-scroll", () => {
@@ -419,7 +479,7 @@ test.describe("Read-along auto-scroll", () => {
     authedPage: page,
   }) => {
     await page.setViewportSize({ width: 320, height: 700 });
-    await setupLong(page);
+    await setupLong(page, 400);
     await page.goto(`/posts/${longPost.id}`);
     await waitForPlayer(page);
     const volume = page.getByRole("slider", { name: "Audio volume" });
@@ -463,11 +523,12 @@ test.describe("Read-along auto-scroll", () => {
   });
 
   test("does not auto-scroll while paused", async ({ authedPage: page }) => {
-    await setupLong(page);
+    await setupLong(page, 400);
     await startLongPlayback(page);
 
     await expect.poll(() => titleY(page), { timeout: 12000 }).toBeLessThan(0);
-    await page.getByTestId("play-pause-button").click(); // pause
+    await page.getByTestId("floating-play-button").click();
+    await expect(page.getByTestId("floating-play-button")).toHaveAttribute("aria-label", "Play");
     await page.waitForTimeout(1500); // let any in-flight smooth scroll finish
     const before = await titleY(page);
     await page.waitForTimeout(700);
@@ -600,7 +661,7 @@ const floatingPost = makePostDetail("feed-1", {
 
 async function setupFloating(page: Page) {
   await mockApi(page, `**/api/posts/${floatingPost.id}`, floatingPost);
-  await mockApi(page, "**/api/categories", { categories: [] });
+  await mockApi(page, "**/api/categories", []);
   await page.route(`**/api/posts/${floatingPost.id}/audio`, (route) =>
     route.fulfill({
       status: 200,

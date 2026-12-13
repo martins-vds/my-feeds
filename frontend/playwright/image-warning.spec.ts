@@ -16,7 +16,7 @@ for (const width of [320, 1280]) {
       return route.abort();
     });
     await mockApi(page, `**/api/posts/${post.id}`, post);
-    await mockApi(page, "**/api/categories", { categories: [] });
+    await mockApi(page, "**/api/categories", []);
     await page.goto(`/posts/${post.id}`);
     const notice = page.getByRole("note", { name: "Image security notice" });
     await expect(notice).toContainText("Images disabled for security reasons.");

@@ -158,7 +158,7 @@ test.describe("Sidebar — feeds", () => {
 
         const sidebar = page.getByTestId("feed-sidebar");
         // Expand the category to reveal its feeds.
-        await sidebar.getByRole("button", { name: /Technology/ }).click();
+        await sidebar.getByRole("button", { name: /^Technology/ }).click();
         await sidebar.getByLabel("feed options").first().click();
         await page.getByRole("menuitem", { name: "Pause" }).click();
 
@@ -214,7 +214,7 @@ test.describe("Sidebar — mark all read", () => {
         await page.goto("/posts");
 
         const sidebar = page.getByTestId("feed-sidebar");
-        await sidebar.getByRole("button", { name: /Technology/ }).click();
+        await sidebar.getByRole("button", { name: /^Technology/ }).click();
         await sidebar.getByLabel("feed options").first().click();
         const [request] = await Promise.all([
             page.waitForRequest(

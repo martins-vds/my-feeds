@@ -15,13 +15,21 @@ import {
   Typography,
   ListItemIcon,
   ListItemText,
+  Tooltip,
 } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
 import SettingsIcon from "@mui/icons-material/Settings";
 import RssFeedIcon from "@mui/icons-material/RssFeed";
+import MenuIcon from "@mui/icons-material/Menu";
 import { useAuth } from "../contexts/AuthContext";
 
-export function Header() {
+export function Header({
+  sidebarOpen,
+  onToggleSidebar,
+}: {
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
+}) {
   const { user, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -56,6 +64,18 @@ export function Header() {
   return (
     <AppBar position="sticky" color="default" elevation={1}>
       <Toolbar>
+        <Tooltip title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}>
+          <IconButton
+            onClick={onToggleSidebar}
+            edge="start"
+            aria-label="toggle sidebar"
+            aria-expanded={sidebarOpen}
+            aria-controls={sidebarOpen ? "feed-navigation" : undefined}
+            sx={{ mr: 1, minWidth: 44, minHeight: 44 }}
+          >
+            <MenuIcon />
+          </IconButton>
+        </Tooltip>
         {/* Logo */}
         <Box
           sx={{

@@ -7,6 +7,16 @@ RSS Feed Reader Progressive Web App with OAuth authentication, category-based fe
 - **OAuth Authentication**: Sign in with GitHub, Google, or Microsoft
 - **Category Organization**: Group feeds by topic or interest area
 - **Unified Post View**: Browse latest posts across all subscribed feeds
+- **Shared Feed Navigation**: Open the header menu on any signed-in page to
+  browse feeds and categories. Selecting a scope returns to the filtered reader;
+  mobile cards use narrow side margins without changing their internal padding.
+- **Reader Settings**: Settings saves article font size, line height, and left or
+  justified alignment per account on this device. These CSS-only preferences do
+  not change read-along word indices or timings. Expand/collapse arrows in feed
+  navigation do not select a category or close the mobile drawer.
+- **Consistent Reading Controls**: When inline controls scroll out of view,
+  audio and silent reading use the same bottom-center dock on phones and desktops.
+  Play/pause and speed stay in the same order; audio also offers mute.
 - **Read State Tracking**: Opening an article only marks it *opened*; it stays
   unread until you read it. Mark an article read or unread manually at any time.
 - **Reading progress**: **Start reading** follows the article with the

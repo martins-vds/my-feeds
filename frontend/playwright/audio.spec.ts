@@ -29,7 +29,7 @@ const postWithAudio = makePostDetail("feed-1", {
 
 async function setupAudioPage(page: import("@playwright/test").Page) {
   await mockApi(page, `**/api/posts/${postWithAudio.id}`, postWithAudio);
-  await mockApi(page, "**/api/categories", { categories: [] });
+  await mockApi(page, "**/api/categories", []);
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────
@@ -233,7 +233,7 @@ test.describe("TTS Audio Playback", () => {
       hasAudio: true,
     });
     await mockApi(page, `**/api/posts/${readyPost.id}`, readyPost);
-    await mockApi(page, "**/api/categories", { categories: [] });
+    await mockApi(page, "**/api/categories", []);
 
     await page.route(`**/api/posts/${readyPost.id}/audio`, (route) =>
       route.fulfill({

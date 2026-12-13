@@ -60,7 +60,7 @@ function useOnScreen(ref: RefObject<HTMLElement | null> | undefined, initial: bo
 }
 
 /**
- * Floating play/resume + speed circles shown in the lower-right when the inline
+ * Floating play/resume + speed dock shown at the bottom center when the inline
  * controls are scrolled off-screen and a clip is active. Drives the same player
  * (or, for silent reading, the pacer), so read-along and auto-scroll respond
  * exactly as they do for the inline controls.
@@ -127,15 +127,31 @@ export function FloatingAudioControls({
       }}
       sx={{
         position: "fixed",
-        right: "calc(16px + env(safe-area-inset-right))",
+        left: "50%",
+        transform: "translateX(-50%)",
         bottom: "calc(16px + env(safe-area-inset-bottom))",
+        maxWidth: "calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))",
         zIndex: (theme) => theme.zIndex.speedDial,
         display: "flex",
-        flexDirection: "column",
+        flexDirection: "row",
         alignItems: "center",
         gap: 1,
+        p: 1,
+        bgcolor: "background.paper",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 999,
+        boxShadow: 4,
       }}
     >
+      <Fab
+        color="primary"
+        aria-label={player.isPlaying ? "Pause" : "Play"}
+        data-testid="floating-play-button"
+        onClick={player.toggle}
+      >
+        {player.isPlaying ? <PauseIcon /> : <PlayIcon />}
+      </Fab>
       <Box
         ref={speedContainerRef}
         sx={{
@@ -143,6 +159,7 @@ export function FloatingAudioControls({
           flexDirection: "column",
           alignItems: "center",
           gap: 1,
+          position: "relative",
         }}
       >
         {speedOpen && (
@@ -154,6 +171,8 @@ export function FloatingAudioControls({
             data-testid="floating-speed-options"
             sx={{
               alignItems: "center",
+              position: "absolute",
+              bottom: "calc(100% + 16px)",
             }}
           >
             {speeds.map((speed) => {
@@ -200,6 +219,7 @@ export function FloatingAudioControls({
           aria-controls={speedOpen ? "floating-speed-options" : undefined}
           data-testid="floating-speed-button"
           onClick={() => setSpeedOpen((o) => !o)}
+          sx={{ width: 44, height: 44 }}
         >
           {formatSpeed(player.playbackRate)}
         </Fab>
@@ -217,14 +237,6 @@ export function FloatingAudioControls({
           {player.isMuted ? <VolumeOffIcon /> : <VolumeUpIcon />}
         </Fab>
       )}
-      <Fab
-        color="primary"
-        aria-label={player.isPlaying ? "Pause" : "Play"}
-        data-testid="floating-play-button"
-        onClick={player.toggle}
-      >
-        {player.isPlaying ? <PauseIcon /> : <PlayIcon />}
-      </Fab>
     </Box>
   );
 }

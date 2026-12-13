@@ -159,6 +159,12 @@ test("same-account visibility validation preserves article scroll position witho
         });
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(TEST_USER) });
     }
+    if (path === "/api/categories" || path === "/api/feeds") {
+      return route.fulfill({ json: [] });
+    }
+    if (path === "/api/posts/unread-counts") {
+      return route.fulfill({ json: { byFeed: {}, byCategory: {}, uncategorized: 0, total: 0 } });
+    }
     if (path === "/api/posts/position-post") detailCalls += 1;
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(post) });
   });

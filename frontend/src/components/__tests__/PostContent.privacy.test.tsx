@@ -49,6 +49,21 @@ describe("publisher image consent", () => {
     expect(screen.getByRole("checkbox")).not.toBeChecked();
   });
 
+  it("reports a storage failure without enabling publisher images", () => {
+    const { container } = render(<PostContent content={html} summary={null} userId="alice" />);
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage unavailable", "QuotaExceededError");
+    });
+    try {
+      fireEvent.click(screen.getByRole("checkbox", { name: /load publisher images/i }));
+      expect(screen.getByRole("alert")).toHaveTextContent("Unable to save image consent");
+      expect(screen.getByRole("checkbox")).not.toBeChecked();
+      expect(container.querySelector("[src]")).toBeNull();
+    } finally {
+      write.mockRestore();
+    }
+  });
+
   it("replaces an unavailable opt-in with a compact security warning", () => {
     vi.stubEnv("VITE_ALLOW_EXTERNAL_IMAGES", "false");
     localStorage.setItem("almanac:publisher-images:v1:alice", "true");
@@ -57,7 +72,10 @@ describe("publisher image consent", () => {
     expect(screen.getByRole("note", { name: "Image security notice" })).toHaveTextContent(
       "Images disabled for security reasons."
     );
-    expect(screen.getByRole("button", { name: "Learn more" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Learn more" })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
     expect(screen.queryByText(/IP address/i)).not.toBeInTheDocument();
     expect(container.querySelector("[src]")).toBeNull();
   });

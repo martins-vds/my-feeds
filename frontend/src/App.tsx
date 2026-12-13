@@ -2,34 +2,12 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeWrapper } from "./theme";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
-import { Header } from "./components/Header";
-import { OfflineIndicator } from "./components/OfflineIndicator";
+import { ReaderLayout } from "./components/ReaderLayout";
 import { SignInPage } from "./pages/auth/SignInPage";
 import { SignUpPage } from "./pages/auth/SignUpPage";
 import { AuthCallback } from "./pages/auth/AuthCallback";
 import { ReaderPage, PostDetailPage } from "./pages/posts";
-import { Box } from "@mui/material";
-
-// Placeholder components - will be implemented in user story phases
-
-function SettingsPage() {
-  return <div>Settings Page (US6)</div>;
-}
-
-/**
- * Layout component with Header for authenticated pages
- */
-function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <Header />
-      <OfflineIndicator />
-      <Box component="main" sx={{ flexGrow: 1, p: 2 }}>
-        {children}
-      </Box>
-    </Box>
-  );
-}
+import { SettingsPage } from "./pages/settings/SettingsPage";
 
 /**
  * Main application component with routing
@@ -51,9 +29,9 @@ function App() {
               path="/posts"
               element={
                 <ProtectedRoute>
-                  <AppLayout>
+                  <ReaderLayout>
                     <ReaderPage />
-                  </AppLayout>
+                  </ReaderLayout>
                 </ProtectedRoute>
               }
             />
@@ -61,9 +39,9 @@ function App() {
               path="/posts/:id"
               element={
                 <ProtectedRoute>
-                  <AppLayout>
+                  <ReaderLayout>
                     <PostDetailPage />
-                  </AppLayout>
+                  </ReaderLayout>
                 </ProtectedRoute>
               }
             />
@@ -74,9 +52,9 @@ function App() {
               path="/settings"
               element={
                 <ProtectedRoute>
-                  <AppLayout>
+                  <ReaderLayout>
                     <SettingsPage />
-                  </AppLayout>
+                  </ReaderLayout>
                 </ProtectedRoute>
               }
             />

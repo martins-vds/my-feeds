@@ -197,18 +197,32 @@ export async function startListening(page: Page) {
 // ── Custom fixtures ────────────────────────────────────────────────────
 
 type Fixtures = {
-  /** A Page that has GET /api/auth/me mocked to return TEST_USER. */
+  /** A signed-in page with empty defaults for shared feed navigation. */
   authedPage: Page;
 };
 
 /**
  * Extended test object whose `authedPage` fixture automatically mocks
- * the authentication endpoint so the app considers the user logged in.
+ * authentication and shared navigation endpoints. Tests can override the empty
+ * categories, feeds and unread counts without needing a backend.
  */
 export const test = base.extend<Fixtures>({
   authedPage: async ({ page }, use) => {
     // Mock the auth check – this is the first call AuthProvider makes.
     await mockApi(page, "**/api/auth/me", TEST_USER);
+    await mockApi(page, "**/api/categories", [], { method: "GET" });
+    await mockApi(page, "**/api/feeds**", [], { method: "GET" });
+    await mockApi(
+      page,
+      "**/api/posts/unread-counts",
+      {
+        byFeed: {},
+        byCategory: {},
+        uncategorized: 0,
+        total: 0,
+      },
+      { method: "GET" }
+    );
     await use(page);
   },
 });

@@ -124,8 +124,7 @@ test.describe("OAuth Callback", () => {
 
   test("redirects to /posts after successful callback", async ({ page }) => {
     await mockApi(page, "**/api/auth/me", TEST_USER);
-    await mockApi(page, "**/api/posts*", { posts: [], hasMore: false, nextCursor: null });
-    await mockApi(page, "**/api/categories", { categories: [] });
+    await setupReaderApi(page);
 
     await page.goto("/auth/callback?code=test_code&state=test_state");
     await expect(page).toHaveURL(/\/posts/, { timeout: 5000 });
@@ -137,7 +136,7 @@ test.describe("OAuth Callback", () => {
 test.describe("Authenticated User", () => {
   test("displays user avatar in header", async ({ authedPage: page }) => {
     await mockApi(page, "**/api/posts*", { posts: [], hasMore: false, nextCursor: null });
-    await mockApi(page, "**/api/categories", { categories: [] });
+    await mockApi(page, "**/api/categories", []);
 
     await page.goto("/posts");
     await expect(page.getByTestId("user-avatar")).toBeVisible();
@@ -145,7 +144,7 @@ test.describe("Authenticated User", () => {
 
   test("sign out clears session and redirects to signin", async ({ authedPage: page }) => {
     await mockApi(page, "**/api/posts*", { posts: [], hasMore: false, nextCursor: null });
-    await mockApi(page, "**/api/categories", { categories: [] });
+    await mockApi(page, "**/api/categories", []);
     await mockApi(
       page,
       "**/api/auth/logout",
@@ -242,7 +241,7 @@ test.describe("Sign Up Flow", () => {
 
   test("returning user bypasses sign-up", async ({ authedPage: page }) => {
     await mockApi(page, "**/api/posts*", { posts: [], hasMore: false, nextCursor: null });
-    await mockApi(page, "**/api/categories", { categories: [] });
+    await mockApi(page, "**/api/categories", []);
 
     await page.goto("/posts");
     // Should NOT redirect to /signup

@@ -28,12 +28,8 @@ export function usePublisherImages(explicitUserId?: string) {
   const allowed = useSyncExternalStore(subscribe, getSnapshot, () => false);
   const setAllowed = useCallback(
     (value: boolean) => {
-      if (!userId || !operatorAllowed) return;
-      try {
-        localStorage.setItem(`${PREFIX}${userId}`, String(value));
-      } catch {
-        return;
-      }
+      if (!userId || !operatorAllowed) throw new Error("Image loading is not permitted");
+      localStorage.setItem(`${PREFIX}${userId}`, String(value));
       window.dispatchEvent(new Event(CHANGE_EVENT));
     },
     [userId, operatorAllowed]

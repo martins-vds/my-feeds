@@ -2,7 +2,7 @@
  * PostDetailPage - displays full post content with read state management
  */
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation, Link as RouterLink } from "react-router-dom";
 import {
   Container,
@@ -42,6 +42,7 @@ import { displayPercent } from "../../utils/readingProgress";
 import { hasReadableContent } from "../../utils/readableContent";
 import { PostDetailSkeleton } from "../../components/skeletons/PostDetailSkeleton";
 import { usePublisherImages } from "../../hooks/usePublisherImages";
+import { ReaderNavigationContext } from "../../contexts/ReaderNavigationContext";
 
 interface PostDetailResponse {
   id: string;
@@ -87,6 +88,7 @@ function formatDate(dateString: string): string {
  * PostDetailPage displays full post content
  */
 export const PostDetailPage: React.FC = () => {
+  const postsRevision = useContext(ReaderNavigationContext)?.postsRevision ?? 0;
   const { allowed: allowPublisherImages } = usePublisherImages();
   const { id: postId } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -205,7 +207,7 @@ export const PostDetailPage: React.FC = () => {
     };
 
     fetchPost();
-  }, [postId]);
+  }, [postId, postsRevision]);
 
   // If the post already has generated audio, load it right away so the player
   // shows its controls instead of the start button. Runs once per post when
@@ -378,7 +380,7 @@ export const PostDetailPage: React.FC = () => {
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 3 }}>
+    <Container maxWidth="md" sx={{ pt: 3, pb: "calc(104px + env(safe-area-inset-bottom))" }}>
       {/* Header with back button and actions */}
       <Box
         sx={{
